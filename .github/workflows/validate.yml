@@ -2,43 +2,29 @@ name: Validate
 
 on:
   push:
-    branches: [ main, master ]
+    branches: [main]
   pull_request:
-    branches: [ main, master ]
+
+permissions:
+  contents: read
 
 jobs:
-  validate:
-    runs-on: ubuntu-latest
+  test:
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
     steps:
-      - uses: actions/checkout@v4
-      
-      - name: Validate Shell Scripts
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # The system Python on macOS is the oldest version we support
+      - run: /usr/bin/python3 --version && /usr/bin/python3 -m unittest discover -s tests -v
+      - name: Versions match
         run: |
-          for script in scripts/*.sh; do
-            echo "Checking $script..."
-            bash -n "$script"
-          done
-          
-      - name: Validate Config Files
-        run: |
-          for config in config/*.config; do
-            echo "Validating $config..."
-            # Check for required variables
-            grep -q "PROVIDER_NAME=" "$config" || exit 1
-            grep -q "TERRAFORM_MIN_VERSION=" "$config" || exit 1
-            grep -q "PROVIDER_MIN_VERSION=" "$config" || exit 1
-          done
-          
-      - name: Check File Consistency
-        run: |
-          # Ensure all markdown files exist
-          for file in README.md CONTRIBUTING.md SECURITY.md LICENSE; do
-            [ -f "$file" ] || { echo "Missing: $file"; exit 1; }
-          done
-          echo "✅ All required files present"
-          
-      - name: Run Tests
-        run: |
-          if [ -f "tests/test-configs.sh" ]; then
-            bash tests/test-configs.sh
-          fi
+          python3 - <<'PY'
+          import json, re
+          skill = re.search(r"^version: (\S+)", open("SKILL.md").read(), re.M)[1]
+          plugin = json.load(open(".claude-plugin/plugin.json"))["version"]
+          market = json.load(open(".claude-plugin/marketplace.json"))["plugins"][0]["version"]
+          assert skill == plugin == market, (skill, plugin, market)
+          PY

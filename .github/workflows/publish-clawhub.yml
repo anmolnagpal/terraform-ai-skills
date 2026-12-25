@@ -1,10 +1,12 @@
 name: Publish to ClawHub
 
+# Started by hand, so pushing a tag never publishes on its own.
 on:
-  push:
-    tags:
-      - 'v*.*.*'
   workflow_dispatch:
+    inputs:
+      version:
+        description: Version to publish, the same as in SKILL.md
+        required: true
 
 permissions:
   contents: read
@@ -13,10 +15,11 @@ jobs:
   publish:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-
-      - name: Login to ClawHub
-        run: npx clawhub login --token ${{ secrets.CLAWHUB_TOKEN }}
-
-      - name: Publish to ClawHub
-        run: npx clawhub publish . --version "${GITHUB_REF_NAME#v}"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Publish
+        env:
+          CLAWHUB_TOKEN: ${{ secrets.CLAWHUB_TOKEN }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          npx --yes clawhub@0.28.3 login --token "$CLAWHUB_TOKEN"
+          npx --yes clawhub@0.28.3 publish . --version "$VERSION"

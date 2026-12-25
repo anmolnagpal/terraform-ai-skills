@@ -26,12 +26,12 @@ Paste any error messages or logs here
 ```
 
 **Environment (please complete the following information):**
- - OS: [e.g. macOS 13, Ubuntu 22.04]
- - Terraform Version: [e.g. 1.10.0]
- - Provider: [e.g. AWS]
- - Provider Version: [e.g. 5.80.0]
- - GitHub Copilot Version: [e.g. 1.0.0]
- - Skills Version: [e.g. 0.0.1]
+- OS: [e.g. macOS 13, Ubuntu 22.04]
+- Terraform version:
+- Provider: [e.g. AWS]
+- Provider version:
+- AI assistant, if used:
+- Skill version:
 
 **Configuration**
 Which provider config were you using?

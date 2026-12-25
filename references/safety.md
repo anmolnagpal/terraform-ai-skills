@@ -1,133 +1,25 @@
-# Safety & Rollback Reference
+# Undoing a bulk change
 
-**Read this before running any bulk operations.**
-
-## Pre-Flight Checklist
-
-### Configuration
-- [ ] `EXCLUDE_REPOS` includes templates, test repos, and repos you want to protect
-- [ ] `DEFAULT_BRANCH` matches your org standard (`master` or `main`)
-- [ ] `REPO_PATTERN` is specific enough — test with `gh repo list <ORG> | grep <PATTERN>`
-- [ ] `CREATE_PR=true` if you want review gates before changes merge
-
-### Environment
-- [ ] Git credentials configured and valid
-- [ ] GitHub token has `repo` + `workflow` permissions
-- [ ] Terraform installed and matches minimum version
-- [ ] Working directory is clean (`git status`)
-
-### Test First (Non-Negotiable)
-- [ ] Run on ONE non-critical repo first
-- [ ] Review the changes (`git diff`)
-- [ ] Run `terraform validate` and `terraform plan` on the test module
-- [ ] Confirm GitHub Actions pass after changes
-- [ ] Only then proceed to bulk operation
-
-## During Execution
-
-- Watch for unexpected errors — stop immediately with `Ctrl+C` if something looks wrong
-- Verify repos being processed match your expectations
-- Monitor that `EXCLUDE_REPOS` are actually being skipped
-
-## Rollback Procedures
-
-### Revert a commit
-```bash
-# Revert last commit in a specific repo
-cd terraform-YOUR-MODULE
-git revert HEAD --no-edit
-git push origin master
-```
-
-### Revert multiple repos at once
-```bash
-# List all affected repos, then revert each
-for repo in $(gh repo list YOUR-ORG --json name -q '.[].name' | grep 'terraform-aws-'); do
-  cd $repo && git revert HEAD --no-edit && git push && cd ..
-done
-```
-
-### Delete an incorrect release/tag
-```bash
-# Delete a GitHub release
-gh release delete v1.2.3 --repo YOUR-ORG/terraform-aws-MODULE
-
-# Delete the tag
-git push origin --delete v1.2.3
-git tag -d v1.2.3
-```
-
-### Revert a workflow file change
-```bash
-git show HEAD~1:.github/workflows/terraform.yml > .github/workflows/terraform.yml
-git commit -m "revert: restore previous workflow"
-git push
-```
-
-## Emergency Recovery
-
-If bulk operations went wrong across many repos:
-
-1. **Stop the operation** immediately
-2. **Assess scope** — how many repos were affected?
-3. **Check `git log`** on affected repos to see exactly what changed
-4. **Use `DRY_RUN=true`** to preview what a revert would do
-5. **Revert in reverse order** — releases first, then commits
+## A pull request that is not merged
 
 ```bash
-# Preview what changed across all repos (dry run assessment)
-gh repo list YOUR-ORG --json name -q '.[].name' | grep terraform-aws- | while read repo; do
-  echo "=== $repo ===" && gh api repos/YOUR-ORG/$repo/commits?per_page=1 -q '.[0].commit.message'
-done
+gh pr close NUMBER --repo ORG/REPO --delete-branch
 ```
 
-## Lessons Learned (Real-World Issues)
+## A pull request that is merged
 
-### 1. required_version vs provider version
-The `required_version` (Terraform core) and `version` (provider) are different values.
-A greedy sed like `s/version = ">=.*"/version = ">= 5.80.0"/` will replace BOTH,
-setting `required_version = ">= 5.80.0"` when it should be `>= 1.10.0`.
+Use the **Revert** button on the pull request. It opens a new pull request, so the change is reviewed. Do not force push or reset the default branch.
 
-**Fix:** Use separate sed patterns or exclude `required_version` lines:
-```bash
-# Update required_version (Terraform)
-sed -i "s/required_version = \">=.*\"/required_version = \">= 1.10.0\"/" versions.tf
+## A release
 
-# Update provider version (exclude required_version lines)
-sed -i '/required_version/!s/version = ">=.*"/version = ">= 5.80.0"/' versions.tf
-```
-
-### 2. Conventional commits are enforced
-CloudDrove repos use commitlint. Emojis in commit messages or PR titles will fail CI.
-
-**Allowed format:** `type: description`
-**Allowed types:** fix, feat, docs, ci, chore, test, refactor, style, perf, build, revert
-**Wrong:** `⬆️ upgrade: update provider` → commitlint fails
-**Right:** `chore: upgrade provider to >= 5.80.0` → commitlint passes
-
-### 3. tf-checks.yml defaults to azurerm
-The shared workflow `tf-checks.yml` defaults to `provider: azurerm` if not specified.
-For validate-only checks, always set `provider: none` to skip cloud auth.
-
-### 4. Some repos require 2 approving reviews
-Repos with stricter branch protection can't be admin-merged. Track these separately
-for manual review by team members.
-
-## Safe Configuration Patterns
+Do not delete or move a tag that people may already use. Fix the problem and publish a new patch release, then add a note to the bad release:
 
 ```bash
-# Always start with dry run
-DRY_RUN=true
-
-# Use PRs for review before merging
-CREATE_PR=true
-
-# Protect critical repos
-EXCLUDE_REPOS="terraform-aws-core terraform-aws-network terraform-aws-security"
-
-# Validate everything
-RUN_TERRAFORM_VALIDATE=true
-RUN_TERRAFORM_FMT=true
-RUN_TFLINT=true
-RUN_TFSEC=true
+gh release edit TAG --repo ORG/REPO --notes "Do not use. Fixed in NEXT_TAG."
 ```
+
+## Limiting what a run can touch
+
+- List repos that must never change in `EXCLUDE_REPOS`.
+- Use a token that can only reach the repos you are changing, and protect their default branches.
+- The script refuses a repo whose `origin` is not `ORG_NAME/<folder name>`.

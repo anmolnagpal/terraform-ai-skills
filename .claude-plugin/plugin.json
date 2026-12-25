@@ -1,0 +1,11 @@
+{
+  "name": "terraform-ai-skills",
+  "description": "Make the same change across many Terraform module repos: a dry run first, then one pull request per repo.",
+  "version": "0.1.0",
+  "author": { "name": "Anmol Nagpal" },
+  "homepage": "https://github.com/anmolnagpal/terraform-ai-skills",
+  "repository": "https://github.com/anmolnagpal/terraform-ai-skills",
+  "license": "MIT",
+  "keywords": ["terraform", "terraform-modules", "devops", "aws", "gcp", "azure", "digitalocean"],
+  "skills": ["./"]
+}
