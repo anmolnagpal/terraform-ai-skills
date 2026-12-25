@@ -70,7 +70,7 @@ class EndToEnd(unittest.TestCase):
         self.calls.touch()
         tools = self.temp / "bin"
         tools.mkdir()
-        for name, extra in (("gh", "echo https://example.test/1"), ("terraform", '[ ! -f fail-validate ] || { echo broken >&2; exit 1; }')):
+        for name, extra in (("gh", "echo https://example.test/1"), ("terraform", '[ ! -f fail-validate ] && ! { [ -f fail-new ] && grep -q 5.99.0 versions.tf; } || { echo broken >&2; exit 1; }')):
             (tools / name).write_text(f'#!/bin/sh\necho "{name} $1 $2 $3" >> "{self.calls}"\n{extra}\n')
             (tools / name).chmod(0o755)
         saved = dict(os.environ)
@@ -158,8 +158,23 @@ class EndToEnd(unittest.TestCase):
         self.commit("terraform-aws-a", "fix: x", "fail-validate")
         code, out = self.bulk("upgrade", "--version", "5.99.0", "--all", "--apply")
         self.assertEqual(code, 1)
-        self.assertIn("terraform-aws-a: FAILED", out)
+        self.assertIn("terraform-aws-a: FAILED: in folder .:", out)
         self.assertIn("terraform-aws-b: opened", out)
+        self.assertNotIn("chore/", self.refs()["terraform-aws-a.git"])
+
+    def test_folder_that_was_already_broken_is_noted(self):
+        self.commit("terraform-aws-a", "fix: x", "examples/basic/fail-validate")
+        code, out = self.bulk("upgrade", "--version", "5.99.0", "--repo", "terraform-aws-a", "--apply")
+        self.assertEqual(code, 0, out)
+        self.assertIn("Already failed validation before this change: examples/basic", out)
+        show = self.git("show", "chore/aws-provider-5.99.0:examples/basic/versions.tf", cwd=self.temp / "acme/terraform-aws-a.git")
+        self.assertIn(">= 5.99.0", show)
+
+    def test_folder_broken_by_the_change_stops_the_repo(self):
+        self.commit("terraform-aws-a", "fix: x", "examples/basic/fail-new")
+        code, out = self.bulk("upgrade", "--version", "5.99.0", "--repo", "terraform-aws-a", "--apply")
+        self.assertEqual(code, 1)
+        self.assertIn("FAILED: in folder examples/basic", out)
         self.assertNotIn("chore/", self.refs()["terraform-aws-a.git"])
 
     def test_stopping_a_run_removes_the_worktree(self):

@@ -31,7 +31,7 @@ It works with AWS, Google Cloud, Azure and DigitalOcean modules. Any other provi
 - **Nothing changes without `--apply`**, and `--apply` needs either `--repo NAME` or `--all`.
 - **It never pushes to a default branch.** You review and merge every pull request.
 - **Your checkouts are not touched.** It works in a temporary copy of the remote default branch.
-- **A repo that fails `terraform validate` is not pushed.** The others carry on.
+- **A repo that the change breaks is not pushed.** `terraform validate` must pass. The other repos carry on.
 - **Major versions are skipped** unless you pass `--allow-major`.
 - **It refuses repos outside your organization.**
 

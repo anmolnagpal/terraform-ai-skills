@@ -145,9 +145,39 @@ def raise_minimum(text, source, target):
     return text, old, manual
 
 
-def validate(folder):
-    run("terraform", "init", "-backend=false", "-input=false", "-no-color", cwd=folder)
-    run("terraform", "validate", "-no-color", cwd=folder)
+def validate(tree, folder):
+    try:
+        run("terraform", "init", "-backend=false", "-input=false", "-no-color", cwd=folder)
+        run("terraform", "validate", "-no-color", cwd=folder)
+    except Problem as error:
+        raise Problem(f"in folder {folder.relative_to(tree)}: {error}") from None
+
+
+def write(tree, files):
+    for name, text in files.items():
+        with (tree / name).open("w", newline="") as file:
+            file.write(text)
+
+
+def check(tree, before, after):
+    """Validate each changed folder. Returns subfolders that already failed before the change."""
+    broken = []
+    for folder in sorted({tree} | {(tree / name).parent for name in after}):
+        try:
+            validate(tree, folder)
+        except Problem:
+            if folder == tree:
+                raise
+            write(tree, before)
+            try:
+                validate(tree, folder)
+            except Problem:
+                broken.append(str(folder.relative_to(tree)))
+            else:
+                raise
+            finally:
+                write(tree, after)
+    return broken
 
 
 def upgrade(repo, config, args):
@@ -157,7 +187,7 @@ def upgrade(repo, config, args):
     if run("git", "ls-remote", "--heads", "origin", branch, cwd=repo):
         return f"skipped: branch {branch} already exists on the remote"
     with worktree(repo, sha) as tree:
-        changed, old, manual = [], [], []
+        originals, changed, old, manual = {}, {}, [], []
         for name in run("git", "ls-files", "*.tf", cwd=tree).splitlines():
             path = tree / name
             if path.is_symlink():
@@ -167,9 +197,7 @@ def upgrade(repo, config, args):
             new, before, left = raise_minimum(text, source, target)
             manual += [f"{name} ({constraint})" for constraint in left]
             if new != text:
-                with path.open("w", newline="") as file:
-                    file.write(new)
-                changed.append(name)
+                originals[name], changed[name] = text, new
                 old += before
         note = f". Left alone, check by hand: {', '.join(manual)}" if manual else ""
         if not changed:
@@ -178,9 +206,10 @@ def upgrade(repo, config, args):
         if parse_version(lowest)[0] < parse_version(target)[0] and not args.allow_major:
             return (f"skipped: {lowest} to {target} crosses a major version. Read the provider's upgrade guide, "
                     f"then use --allow-major, or --version to stay on {parse_version(lowest)[0]}.x")
-        if args.validate or args.apply:
-            for folder in sorted({tree} | {(tree / name).parent for name in changed}):
-                validate(folder)
+        write(tree, changed)
+        broken = check(tree, originals, changed) if args.validate or args.apply else []
+        if broken:
+            note += f". Already failed validation before this change: {', '.join(broken)}"
         summary = f"{lowest} to {target} in {', '.join(changed)}{note}"
         if not args.apply:
             return f"would open a pull request: {summary}"
@@ -190,7 +219,9 @@ def upgrade(repo, config, args):
         run("git", "push", "--quiet", "origin", f"HEAD:refs/heads/{branch}", cwd=tree)
         body = f"Raises the minimum `{source}` version from {lowest} to {target}.\n\nChanged files:\n"
         body += "".join(f"- `{name}`\n" for name in changed)
-        body += "\n`terraform init` and `terraform validate` passed for each changed folder. No plan was run.\n"
+        body += "\n`terraform init` and `terraform validate` passed for each changed folder"
+        body += f", except {', '.join(f'`{name}`' for name in broken)}, which already failed before this change" if broken else ""
+        body += ". No plan was run.\n"
         if manual:
             body += "\nNot changed, please check by hand:\n" + "".join(f"- {item}\n" for item in manual)
         try:

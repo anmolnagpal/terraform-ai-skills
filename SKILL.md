@@ -56,7 +56,7 @@ python3 scripts/bulk.py upgrade --config config/aws.config --dir ~/modules --rep
 - The target is the latest version in the Terraform Registry. Use `--version 6.1.0` to choose another.
 - Only `>=` constraints are changed. Others, such as `~> 5.80`, are listed for the user to decide.
 - A move to a new major version is skipped unless `--allow-major` is given.
-- `terraform init` and `terraform validate` must pass in each changed folder before anything is pushed. No plan is run, so say that behaviour changes are not covered.
+- `terraform init` and `terraform validate` must pass in the main module and each changed folder before anything is pushed. A subfolder that already failed before the change is noted in the pull request instead. No plan is run, so say that behaviour changes are not covered.
 
 Before a bulk upgrade, ask why the minimum needs to rise. A minimum of `>= 5.80` already allows newer versions. Raising it forces every user of the module to upgrade, so it is only needed when the module uses something the older version lacks.
 
