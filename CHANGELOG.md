@@ -6,6 +6,34 @@ Format: [Keep a Changelog](https://keepachangelog.com/) | Versioning: [Semantic 
 
 ---
 
+## [0.1.0] - 2026-12-25
+
+The bulk scripts are replaced. Commands from 0.0.x no longer work.
+
+### Changed
+
+- One script, `scripts/bulk.py`, replaces `run-with-provider.sh` and the three scripts it called.
+- Every command is a dry run unless you pass `--apply`.
+- Upgrades open one pull request per repo instead of committing to your checkout.
+- Releases tag what is already merged. They no longer commit to or push the default branch.
+- The latest provider version is looked up in the Terraform Registry instead of being stored in the repo.
+- Settings files are read as plain text and never executed. They now use `PROVIDER_SOURCE` instead of `PROVIDER_NAME`.
+- Publishing to ClawHub is started by hand, not by pushing a tag.
+
+### Fixed
+
+- `DRY_RUN` was documented but never read, so the old scripts made real changes with it set. If you used it, check your repos.
+- `run-with-provider.sh` ignored the chosen cloud and always used the global settings.
+- Raising one provider also changed the version of every other provider in the file.
+- The Claude Code plugin and marketplace files now follow the documented format, and the install command matches them.
+
+### Removed
+
+- Time and cost savings figures, which had no published data behind them.
+- Duplicate guides in `docs/`, `examples/`, `prompts/` and `references/`.
+
+---
+
 ## [0.0.2] - 2026-03-01
 
 ### Added

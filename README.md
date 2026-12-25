@@ -1,91 +1,77 @@
-# Terraform AI Skills — Multi-Cloud Module Management
+# Terraform AI Skills
 
+Make the same change across many Terraform module repos: a dry run first, then one pull request per repo.
+
+[![Validate](https://github.com/anmolnagpal/terraform-ai-skills/actions/workflows/validate.yml/badge.svg)](https://github.com/anmolnagpal/terraform-ai-skills/actions/workflows/validate.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
-[![Terraform](https://img.shields.io/badge/Terraform-1.10+-623CE4?logo=terraform)](https://www.terraform.io/)
-[![AWS](https://img.shields.io/badge/AWS-5.80+-FF9900?logo=amazon-aws)](https://registry.terraform.io/providers/hashicorp/aws)
-[![GCP](https://img.shields.io/badge/GCP-6.20+-4285F4?logo=google-cloud)](https://registry.terraform.io/providers/hashicorp/google)
-[![Azure](https://img.shields.io/badge/Azure-4.20+-0078D4?logo=microsoft-azure)](https://registry.terraform.io/providers/hashicorp/azurerm)
-[![DigitalOcean](https://img.shields.io/badge/DO-2.70+-0080FF?logo=digitalocean)](https://registry.terraform.io/providers/digitalocean/digitalocean)
 
-> Transform 56 hours of Terraform module maintenance into 90 minutes with AI automation.
+A skill for Claude Code and other AI coding assistants. The script also works on its own.
 
-AI-powered skill for GitHub Copilot, Claude, and ChatGPT that automates bulk Terraform module management across AWS, GCP, Azure, and DigitalOcean. Proven across 170+ modules with 97% time savings.
-
-## Quick Start
-
-```bash
-# 1. Test on one repo first (always)
-@copilot use terraform-ai-skills/config/aws.config and upgrade provider in YOUR-MODULE only
-
-# 2. Run full automation
-@copilot use terraform-ai-skills/config/aws.config and follow terraform-ai-skills/prompts/4-full-maintenance.prompt
+```text
+$ python3 scripts/bulk.py upgrade --config config/aws.config --dir ~/modules --version 5.99.0
+hashicorp/aws target: 5.99.0
+DRY RUN: nothing will be pushed, opened or released
+terraform-aws-s3: would open a pull request: 5.80.0 to 5.99.0 in versions.tf
+terraform-aws-vpc: nothing to change
+2 repos, 0 failed
 ```
 
-## Available Skills
+## What it does
 
-| Skill | Command | Time |
-|-------|---------|------|
-| **Full Maintenance** ⭐ | `prompts/4-full-maintenance.prompt` | 45–180 min |
-| Provider Upgrade | `prompts/1-provider-upgrade.prompt` | 10–90 min |
-| Workflow Standardization | `prompts/2-workflow-standardization.prompt` | 15–30 min |
-| Release Creation | `prompts/3-release-creation.prompt` | 10–20 min |
+| Command | Result with `--apply` |
+|---|---|
+| `list` | Shows the repos that match your settings. Has no `--apply`. |
+| `upgrade` | Raises the minimum provider version and opens one pull request per repo |
+| `release` | Publishes a release of what is already merged, versioned from the commit messages |
 
-## Multi-Cloud Support
+It works with AWS, Google Cloud, Azure and DigitalOcean modules. Any other provider works if you add a settings file.
 
-| Provider | Config | Terraform | Min Provider |
-|----------|--------|-----------|-------------|
-| AWS | `config/aws.config` | 1.10.0+ | 5.80.0+ |
-| GCP | `config/gcp.config` | 1.10.0+ | 6.20.0+ |
-| Azure | `config/azure.config` | 1.10.0+ | 4.20.0+ |
-| DigitalOcean | `config/digitalocean.config` | 1.10.0+ | 2.70.0+ |
+## Safety
 
-## Proven Results
+- **Nothing changes without `--apply`**, and `--apply` needs either `--repo NAME` or `--all`.
+- **It never pushes to a default branch.** You review and merge every pull request.
+- **Your checkouts are not touched.** It works in a temporary copy of the remote default branch.
+- **A repo that fails `terraform validate` is not pushed.** The others carry on.
+- **Major versions are skipped** unless you pass `--allow-major`.
+- **It refuses repos outside your organization.**
 
-| Operation | Manual | With Skills | Savings |
-|-----------|--------|-------------|---------|
-| Provider upgrade (170 repos) | 56 hours | 90 min | **97%** ⬇️ |
-| Workflow standardization | 20 hours | 30 min | **97%** ⬇️ |
-| Full maintenance cycle | 86 hours | 2–3 hours | **97%** ⬇️ |
+It does not run `terraform plan`, so review each pull request as you would any upgrade.
 
-## Installation
+## Install
 
-```bash
-# Claude Code
-/plugin install terraform-ai-skills@anmolnagpal
+In Claude Code:
 
-# Manual
-git clone https://github.com/anmolnagpal/terraform-ai-skills ~/.claude/skills/terraform-ai-skills
+```text
+/plugin marketplace add anmolnagpal/terraform-ai-skills
+/plugin install terraform-ai-skills@terraform-ai-skills
 ```
 
-## Requirements
+Or clone the repo and run the script. You need Git and Python 3.9 or later. `--apply` also needs [Terraform](https://developer.hashicorp.com/terraform/install) for upgrades, and the [GitHub CLI](https://cli.github.com/).
 
-- Terraform 1.10.0+ · Git 2.30+ · Bash 4.0+
-- GitHub Copilot CLI, Claude, ChatGPT, or Cursor
-- `gh` CLI _(optional)_ · TFLint / TFSec / Trivy _(optional)_
+## Set it up for your repos
 
-## Documentation
+Copy a file from `config/` and edit it:
 
-| Guide | Purpose |
-|-------|---------|
-| [SKILL.md](SKILL.md) | Skill manifest & usage |
-| [CLAUDE.md](CLAUDE.md) | Claude Code integration guide |
-| [references/safety.md](references/safety.md) ⚠️ | Rollback & safety procedures |
-| [references/provider-configs.md](references/provider-configs.md) | Config options reference |
-| [references/examples.md](references/examples.md) | Real-world case studies |
-| [references/quick-reference.md](references/quick-reference.md) | Command cheat sheet |
-| [CONTRIBUTING.md](CONTRIBUTING.md) | Customization guide |
+```bash
+ORG_NAME="your-org"
+PROVIDER_SOURCE="hashicorp/aws"
+REPO_PATTERN="terraform-aws-*"
+EXCLUDE_REPOS="terraform-aws-template"
+```
 
-## Contributing
+Clone your module repos side by side in one folder, then try one repo before the rest:
 
-PRs welcome! See [CONTRIBUTING.md](CONTRIBUTING.md).
-[Report Bug](https://github.com/anmolnagpal/terraform-ai-skills/issues/new) · [Request Feature](https://github.com/anmolnagpal/terraform-ai-skills/discussions)
+```bash
+python3 scripts/bulk.py upgrade --config my.config --dir ~/modules
+python3 scripts/bulk.py upgrade --config my.config --dir ~/modules --repo terraform-aws-vpc --apply
+```
+
+To undo a change, see [references/safety.md](references/safety.md).
 
 ## Related
 
-- [antonbabenko/terraform-skill](https://github.com/antonbabenko/terraform-skill) — Terraform skill for Claude
-- [terraform-best-practices.com](https://www.terraform-best-practices.com/)
-- [pre-commit-terraform](https://github.com/antonbabenko/pre-commit-terraform)
+[devops-skills](https://github.com/anmolnagpal/devops-skills) reviews and writes the Terraform itself, along with Kubernetes, CI pipelines and more. Use it for a single repo, and this one for many.
 
 ## License
 
-MIT © 2026 [Anmol Nagpal](https://github.com/anmolnagpal)
+[MIT](LICENSE)

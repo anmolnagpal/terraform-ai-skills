@@ -1,25 +1,14 @@
 {
   "name": "terraform-ai-skills",
-  "displayName": "Terraform AI Skills",
-  "description": "Use when bulk-managing Terraform modules at scale — upgrading providers across AWS/GCP/Azure/DigitalOcean, standardizing GitHub Actions workflows, automating semantic releases, or performing end-to-end maintenance cycles on 10–200+ module repositories",
-  "version": "0.0.1",
-  "author": "Anmol Nagpal",
-  "homepage": "https://github.com/anmolnagpal/terraform-ai-skills",
-  "license": "MIT",
-  "tags": [
-    "terraform",
-    "multi-cloud",
-    "aws",
-    "gcp",
-    "azure",
-    "digitalocean",
-    "infrastructure-as-code",
-    "devops",
-    "automation",
-    "ci-cd"
-  ],
-  "skillFile": "SKILL.md",
-  "install": {
-    "claude": "/plugin install terraform-ai-skills@anmolnagpal"
-  }
+  "description": "Bulk changes across Terraform module repos.",
+  "owner": { "name": "Anmol Nagpal" },
+  "plugins": [
+    {
+      "name": "terraform-ai-skills",
+      "source": "./",
+      "description": "Make the same change across many Terraform module repos: a dry run first, then one pull request per repo.",
+      "version": "0.1.0",
+      "category": "devops"
+    }
+  ]
 }
